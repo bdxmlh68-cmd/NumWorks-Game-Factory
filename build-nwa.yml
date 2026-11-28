@@ -1,0 +1,52 @@
+name: Build NWA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compile NumWorks app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout factory repository
+        uses: actions/checkout@v4
+        with:
+          path: factory
+
+      - name: Checkout official NumWorks C template
+        uses: actions/checkout@v4
+        with:
+          repository: numworks/epsilon-sample-app-c
+          ref: master
+          path: numworks-template
+
+      - name: Install NumWorks ARM toolchain
+        uses: numworks/setup-arm-toolchain@latest
+
+      - name: Copy game source
+        run: |
+          test -f factory/src/main.c
+          cp factory/src/main.c numworks-template/src/main.c
+
+      - name: Build and verify NWA
+        working-directory: numworks-template
+        run: |
+          make clean
+          make build
+          make check
+          test -s output/app.nwa
+
+      - name: Upload NWA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NumWorks-NWA
+          path: numworks-template/output/app.nwa
+          if-no-files-found: error
+          retention-days: 14
